@@ -34,10 +34,9 @@ async fn test_truncation() {
 
     // Create the UDP client.
     let stream = UdpClientStream::builder(nameserver, TokioRuntimeProvider::new()).build();
-    let (client, bg) = Client::<TokioRuntimeProvider>::from_sender(stream);
+    let client = Client::<TokioRuntimeProvider>::from_sender(Arc::new(stream));
 
     // Run the client exchange in the background.
-    tokio::spawn(bg);
 
     // Build the query.
     let max_payload = 512;
