@@ -39,7 +39,7 @@ jobs:
       - name: Run with Hickory and NSD
         working-directory: src/conformance
         env:
-          DNS_TEST_SUBJECT: hickory local aws-lc-rs
+          DNS_TEST_SUBJECT: hickory ${{ github.workspace }}/src aws-lc-rs
           DNS_TEST_SKIP_DOCKER_BUILD: "1"
         run: |
           cargo test --locked -p conformance-tests "$TEST" -- --exact | tee "$RUNNER_TEMP/hickory.log"
