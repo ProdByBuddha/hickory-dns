@@ -1,0 +1,46 @@
+name: Verify ZSK pre-publication on the fork
+on:
+  push:
+    branches: [codex/verify-prepublished-zsk]
+permissions:
+  contents: read
+jobs:
+  conformance:
+    if: github.repository == 'ProdByBuddha/hickory-dns'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DNS_TEST_PEER: unbound
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      TEST: resolver::dnssec::scenarios::secure::validates_with_prepublished_zsk
+    steps:
+      - name: Extract the exact source archive
+        run: |
+          mkdir src
+          curl -fsSL --retry 4 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1 -C src
+          rustc --version
+          docker version --format '{{.Server.Version}}'
+      - name: Check formatting and compile the scenario
+        working-directory: src/conformance
+        run: |
+          rustfmt --edition 2021 --check conformance-tests/src/resolver/dnssec/scenarios/secure.rs
+          cargo test --locked -p conformance-tests "$TEST" -- --exact --list | grep -F "$TEST: test"
+      - name: Run with Unbound and NSD
+        working-directory: src/conformance
+        env:
+          DNS_TEST_SUBJECT: unbound
+        run: |
+          cargo test --locked -p conformance-tests "$TEST" -- --exact | tee "$RUNNER_TEMP/reference.log"
+          grep -F '1 passed; 0 failed' "$RUNNER_TEMP/reference.log"
+      - name: Build the Hickory image from the same source archive
+        run: |
+          echo 'src/conformance/target' > .dockerignore
+          docker build --load -t dns-test-hickory-aws-lc-rs -f src/conformance/dns-test/src/docker/hickory.Dockerfile .
+      - name: Run with Hickory and NSD
+        working-directory: src/conformance
+        env:
+          DNS_TEST_SUBJECT: hickory local aws-lc-rs
+          DNS_TEST_SKIP_DOCKER_BUILD: "1"
+        run: |
+          cargo test --locked -p conformance-tests "$TEST" -- --exact | tee "$RUNNER_TEMP/hickory.log"
+          grep -F '1 passed; 0 failed' "$RUNNER_TEMP/hickory.log"
